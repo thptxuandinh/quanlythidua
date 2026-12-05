@@ -6,32 +6,37 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=13.4.1">
 </head>
 <body>
-  <!-- Login Modal -->
-  <div id="loginModal" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:9999;display:flex;align-items:center;justify-content:center;">
-    <div class="card" style="width:100%;max-width:400px;margin:20px;">
-      <h2 style="text-align:center;color:#059669;margin-bottom:20px;">LMS QUẢN LÝ THI ĐUA</h2>
-      <label>Tài khoản</label>
-      <input id="loginUsername" autocomplete="username" maxlength="64" placeholder="Nhập tài khoản" style="margin-bottom:15px;">
-      <label>Mật khẩu</label>
-      <input id="loginPassword" autocomplete="current-password" type="password" placeholder="Nhập mật khẩu" style="margin-bottom:20px;" data-event-keydown="h0">
-      <label>Mã xác thực hai bước (quản trị viên)</label>
-      <input id="loginOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 chữ số từ ứng dụng xác thực" style="margin-bottom:20px">
-      <button class="btn-primary" style="width:100%;padding:12px;font-size:16px;margin-bottom:10px;" data-event-click="h1">Đăng nhập</button>
-    </div>
+  <div id="loginModal">
+    <form id="loginForm" class="card login-card" data-event-submit="h1" aria-labelledby="loginTitle">
+      <div class="login-logo" aria-hidden="true">LMS</div>
+      <h1 id="loginTitle">QUẢN LÝ THI ĐUA</h1>
+      <p class="login-subtitle">Năm học 2026 – 2027</p>
+      <label for="loginUsername">Tài khoản</label>
+      <input id="loginUsername" autocomplete="username" maxlength="64" placeholder="Nhập tài khoản" required>
+      <label for="loginPassword">Mật khẩu</label>
+      <input id="loginPassword" autocomplete="current-password" type="password" placeholder="Nhập mật khẩu" required>
+      <p id="loginError" role="alert" hidden></p>
+      <button id="loginSubmit" class="btn-primary" type="submit">Đăng nhập</button>
+    </form>
   </div>
 
-  <div class="header">
+  <div id="appShell" hidden>
+  <header class="header">
     <div style="display:flex;align-items:center">
       <div class="logo">LMS</div>
       <div class="header-title"><h2>QUẢN LÝ THI ĐUA</h2><span>Năm học 2026 - 2027</span></div>
     </div>
-    <button class="btn-secondary" data-event-click="h2">Đăng xuất</button><button class="menu-toggle" data-event-click="h3">☰</button>
-  </div>
+    <div class="header-actions">
+      <button class="menu-toggle btn-secondary" type="button" data-event-click="h3" aria-label="Mở menu" aria-controls="mainNavigation" aria-expanded="false">☰</button>
+      <button class="btn-secondary" type="button" data-event-click="h2">Đăng xuất</button>
+    </div>
+  </header>
 
-  <div class="sidebar">
+  <button id="sidebarBackdrop" class="sidebar-backdrop" type="button" data-event-click="h3" aria-label="Đóng menu" hidden></button>
+  <nav id="mainNavigation" class="sidebar" aria-label="Điều hướng chính">
     <div class="menu-item active" data-page="dashboard" data-event-click="h4">🏠 Dashboard tuần</div>
     <div class="menu-item" data-page="form" data-event-click="h5">📝 Nhập vi phạm</div>
     <div class="menu-item" data-page="student" data-event-click="h6">👨‍🎓 Tổng hợp học sinh</div>
@@ -43,11 +48,13 @@
     <div class="menu-item" data-page="admin" data-event-click="h11">⚙️ Quản trị</div>
 
 
-  </div>
+  </nav>
 
-  <div class="main"><div id="app"></div></div>
-  <div id="loading"><div class="loader-box"><div class="loader"></div><div>Đang tải dữ liệu...</div></div></div>
-  <div id="toast"></div>
+  <main class="main"><div id="app"></div></main>
+  </div>
+  <div id="loading" role="status" aria-live="polite"><div class="loader-box"><div class="loader"></div><div>Đang tải dữ liệu...</div></div></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="note">Vui lòng bật JavaScript để đăng nhập LMS.</p></noscript>
 
 
 <div id="violationModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:2000">
@@ -65,7 +72,7 @@
 </div>
 
 
-<script src="./config.js" defer></script>
-<script src="./app.js" defer></script>
+<script src="./config.js?v=13.4.1" defer></script>
+<script src="./app.js?v=13.4.1" defer></script>
 </body>
 </html>

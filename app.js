@@ -19,12 +19,18 @@ const transport_ = (() => {
     document.getElementById('violationTitle').textContent='Danh sách lỗi';
     if (typeof currentViolationIds!=='undefined') currentViolationIds=[];
     document.getElementById('violationModal').style.display='none';
+    document.getElementById('appShell').hidden=true;
     document.getElementById('loginModal').style.display='flex';
+    document.querySelector('.sidebar').classList.remove('show');
+    document.querySelector('.menu-toggle').setAttribute('aria-expanded','false');
+    document.getElementById('sidebarBackdrop').hidden=true;
     document.querySelectorAll('.menu-item').forEach(el=>el.hidden=true);
     document.getElementById('loginPassword').value='';
-    document.getElementById('loginOtp').value='';
+    document.getElementById('loginError').textContent='';
+    document.getElementById('loginError').hidden=true;
     document.getElementById('toast').textContent='';
     document.getElementById('toast').style.display='none';
+    document.getElementById('loginUsername').focus({preventScroll:true});
   }
   function endpoint() {
     const url=window.LMS_CONFIG?.apiUrl || '';
@@ -141,12 +147,18 @@ async function safeTask(task){
   } 
 }
 
-function toggleSidebar() {
-  document.querySelector('.sidebar').classList.toggle('show');
+function setSidebarOpen(open) {
+  const visible=!!open && !!window.currentUserRole && window.innerWidth<=960;
+  document.querySelector('.sidebar').classList.toggle('show',visible);
+  document.querySelector('.menu-toggle').setAttribute('aria-expanded',String(visible));
+  document.getElementById('sidebarBackdrop').hidden=!visible;
 }
+function toggleSidebar() { setSidebarOpen(!document.querySelector('.sidebar').classList.contains('show')); }
+window.addEventListener('resize',()=>{if(window.innerWidth>960)setSidebarOpen(false);});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')setSidebarOpen(false);});
 
 async function openPage(page, el){
-  if (window.innerWidth <= 768) document.querySelector('.sidebar').classList.remove('show');
+  setSidebarOpen(false);
   if (!window.currentUserRole) return;
   if (!allowedPages_[window.currentUserRole]?.includes(page)) return showToast('Bạn không có quyền mở trang này','error');
   currentPage = page;
@@ -865,7 +877,6 @@ window.onerror = function(message){ showToast('Lỗi giao diện: ' + message, '
     await safeTask(async()=>{ 
       const res = await gs('taoTaiKhoan', user, pass, role); 
       showToast(res.message || 'Đã tạo tài khoản');
-      if (res.mfaSecret) alert('Lưu khóa MFA này vào ứng dụng xác thực của quản trị viên mới. Khóa chỉ hiển thị một lần: '+res.mfaSecret); 
       document.getElementById('adminUser').value=''; 
       document.getElementById('adminPass').value=''; 
       await loadAdminAccounts();
@@ -886,37 +897,53 @@ window.onerror = function(message){ showToast('Lỗi giao diện: ' + message, '
 
   window.currentUserRole = null;
   
-  async function doLogin() {
-  const user = document.getElementById('loginUsername').value;
+let loginInProgress=false;
+async function doLogin() {
+  if(loginInProgress)return;
+  const errorBox=document.getElementById('loginError');
+  errorBox.hidden=true;errorBox.textContent='';
+  const user = document.getElementById('loginUsername').value.trim();
   const pass = document.getElementById('loginPassword').value;
-  if (!user) return showToast('Vui lòng nhập tài khoản', 'error');
-  await safeTask(async () => {
-    const res = await gs('login', user, pass, document.getElementById('loginOtp').value);
+  const submit=document.getElementById('loginSubmit');
+  if (!user || !pass) {
+    errorBox.textContent='Vui lòng nhập tài khoản và mật khẩu.';errorBox.hidden=false;return;
+  }
+  loginInProgress=true;submit.disabled=true;submit.textContent='Đang đăng nhập…';
+  document.getElementById('loginForm').setAttribute('aria-busy','true');
+  showLoading(true);
+  try {
+    const res = await gs('login', user, pass);
     if (res && res.success) {
-      finishLogin(res.role, res.username);
+      await finishLogin(res.role, res.username);
     } else {
-      showToast(res ? res.message : 'Lỗi đăng nhập', 'error');
+      throw new Error(res?.message || 'Không thể đăng nhập.');
     }
-  });
+  } catch(error) {
+    errorBox.textContent=error.message || 'Không thể đăng nhập. Vui lòng thử lại.';errorBox.hidden=false;
+  } finally {
+    loginInProgress=false;submit.disabled=false;submit.textContent='Đăng nhập';
+    document.getElementById('loginForm').removeAttribute('aria-busy');
+    showLoading(false);
+  }
 }
 
 function finishLogin(role, username) {
     window.currentUserRole = role;
     document.getElementById('loginPassword').value='';
-    document.getElementById('loginOtp').value='';
     document.getElementById('loginModal').style.display = 'none';
+    document.getElementById('appShell').hidden=false;
     showToast(`Đăng nhập thành công (${role})`);
     
     // Setup Sidebar based on role
 
     
     document.querySelectorAll('.menu-item').forEach(el => el.hidden = !allowedPages_[role]?.includes(el.dataset.page));
-    openPage('dashboard', document.querySelector('.menu-item[data-page="dashboard"]'));
+    return openPage('dashboard', document.querySelector('.menu-item[data-page="dashboard"]'));
   }
 
 const uiHandlers_ = {
   h0: function(event) { if(event.key==='Enter') doLogin() },
-  h1: function(event) { doLogin() },
+  h1: function(event) { event.preventDefault();doLogin() },
   h2: function(event) { logoutLms() },
   h3: function(event) { toggleSidebar() },
   h4: function(event) { openPage('dashboard',this) },
@@ -956,7 +983,7 @@ const uiHandlers_ = {
   h38: function(event) { exportRankExcel() }
 };
 
-for (const eventName of ['click','change','keydown','input']) {
+for (const eventName of ['click','change','keydown','input','submit']) {
   document.addEventListener(eventName, event => {
     const element=event.target.closest('[data-event-'+eventName+']');
     if (element) uiHandlers_[element.dataset['event'+eventName[0].toUpperCase()+eventName.slice(1)]]?.call(element,event);

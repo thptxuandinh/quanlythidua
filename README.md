@@ -1,13 +1,15 @@
-# LMS Qu?n l? thi ?ua ? b?o m?t V13.4
+# LMS Quản lý thi đua — V13.4.1
 
-Website n?y l? giao di?n t?nh tr?n GitHub Pages. API ch?y tr?n d? ?n Apps Script ri?ng t?, d? li?u trong Google Sheet ?? ch? ?? B? h?n ch?.
+Giao diện tĩnh trên GitHub Pages, API chạy bằng Apps Script riêng tư và dữ liệu trong Google Sheet ở chế độ Bị hạn chế.
 
-- ??ng nh?p v? quy?n ???c ki?m tra t?i API cho t?ng y?u c?u.
-- Qu?n tr? vi?n d?ng m?t kh?u m?i v? m? x?c th?c TOTP.
-- Token ch? gi? trong b? nh?; phi?n h?t h?n sau 30 ph?t.
-- CSP ch? ch?y JavaScript c?ng ngu?n; d? li?u Sheet ???c escape khi hi?n th?.
-- C?c ch?c n?ng s?p x?p ca v? nh?p ti?u ch? tu?n ???c gi? l?i.
+- Đăng nhập bằng tài khoản và mật khẩu theo yêu cầu của chủ hệ thống; không yêu cầu mã MFA.
+- Mật khẩu được băm bcrypt. API xác thực phiên và kiểm tra quyền từng yêu cầu, giới hạn đăng nhập sai và chống gửi lặp thao tác ghi.
+- Token chỉ giữ trong bộ nhớ trình duyệt; phiên hết hạn sau 30 phút.
+- Màn hình đăng nhập ẩn khung quản trị, hiện trạng thái đang xử lý và thông báo lỗi ngay trong biểu mẫu.
+- Menu hỗ trợ máy tính và điện thoại. CSP chỉ cho chạy JavaScript cùng nguồn; dữ liệu Sheet được escape khi hiển thị.
 
-URL API trong config.js l? th?ng tin c?ng khai. Kh?ng ??a m?t kh?u, kh?a MFA, SECURITY_SECRET, file d? li?u h?c sinh ho?c file x?c th?c tri?n khai l?n repository.
+URL API trong `config.js` là thông tin công khai. Không đưa mật khẩu, khóa máy chủ, token, dữ liệu học sinh hoặc file xác thực triển khai lên repository.
 
-T?i kho?n LMS th?ng th??ng kh?ng c?n quy?n truy c?p tr?c ti?p Google Sheet. VIEWER ch? xem s? li?u t?ng h?p; SCORER nh?p vi ph?m; ADMIN qu?n tr?.
+Tài khoản LMS thông thường không cần quyền trực tiếp trên Google Sheet. VIEWER chỉ xem số liệu tổng hợp; SCORER nhập vi phạm; ADMIN quản trị.
+
+Đăng nhập chỉ bằng mật khẩu giảm một lớp bảo vệ so với MFA. Không có cam kết an toàn 100%.
