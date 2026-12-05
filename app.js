@@ -220,7 +220,12 @@ async function loadDashboardData(){
   if (!tuanEl) return;
   const tuan = tuanEl.value;
   await safeTask(async()=>{
-    const [dash, thongKe] = await Promise.all([gs('getDashboardTuan', tuan), gs('getThongKeNhomLoi', tuan)]);
+    let dash,thongKe;
+    try {
+      const data=await gs('getDashboardDataV123',tuan);dash=data.dash;thongKe=data.thongKe;
+    } catch(error) {
+      dash=await gs('getDashboardTuan',tuan);thongKe=await gs('getThongKeNhomLoi',tuan);
+    }
     const elTongLoi = document.getElementById('dashTongLoi');
     if (elTongLoi) {
       elTongLoi.textContent = fmtNum(dash.TONG_LOI);
@@ -249,7 +254,7 @@ async function renderFormPage(){
         <div><label>Điểm trừ chuẩn</label><input id="diemGoc" readonly></div>
         <div><label>Số lần / mức độ</label><input id="soLan" type="number" min="1" step="1" value="1" data-event-input="h19"></div>
         <div><label>Điểm trừ thực tế</label><input id="diemTru" type="number" step="0.01" data-event-input="h20"></div>
-        <div><label>Gợi ý tính điểm</label><div class="muted-box">Điểm được tính theo danh mục và số lần. Quản trị viên có thể điều chỉnh điểm thực tế.</div></div>
+        <div><label>Gợi ý tính điểm</label><div class="muted-box">Điểm gợi ý theo danh mục và số lần. Người nhập liệu có thể điều chỉnh điểm thực tế theo quy định của trường.</div></div>
       </div>
       <div style="margin-top:14px"><label>Ghi chú</label><textarea id="ghiChu"></textarea></div>
       <div class="btn-row" style="margin-top:14px">
@@ -258,7 +263,6 @@ async function renderFormPage(){
       </div>
     </div>`;
   document.getElementById('ngayVP').value = todayStr();
-  document.getElementById('diemTru').readOnly = window.currentUserRole!=='ADMIN';
   await safeTask(async()=>{
     const [khoiList, nhomList] = await Promise.all([gs('getKhoi'), gs('getNhomLoi')]);
     document.getElementById('khoi').innerHTML = `<option value="">-- Chọn khối --</option>` + khoiList.map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
@@ -332,7 +336,14 @@ function recalcActualScore(){
     document.getElementById('diemTru').value = autoValue ? String(autoValue) : '';
   }
 }
+let violationSaving_=false;
 async function saveFormViPham(){
+  if(violationSaving_)return showToast('Đang lưu vi phạm, vui lòng chờ.','info');
+  if(!['ADMIN','SCORER'].includes(window.currentUserRole))return showToast('Bạn không có quyền nhập vi phạm.','error');
+  violationSaving_=true;
+  const saveButton=document.querySelector('[data-event-click=h21]');
+  if(saveButton){saveButton.disabled=true;saveButton.textContent='Đang lưu…';}
+  try {
   const hs = document.getElementById('hocSinh');
   const payload = {
     ngay: document.getElementById('ngayVP').value,
@@ -350,6 +361,10 @@ async function saveFormViPham(){
     showToast(res.message || 'Đã lưu vi phạm');
     resetFormViPham();
   });
+  } finally {
+    violationSaving_=false;
+    if(saveButton){saveButton.disabled=false;saveButton.textContent='💾 Lưu vi phạm';}
+  }
 }
 
 async function renderStudentPage(){
@@ -583,7 +598,7 @@ async function renderAdminPage(){
             <label style="margin-top:10px">Quyền</label>
             <select id="adminRole">
               <option value="SCORER">Giám thị / Cờ đỏ (Chỉ nhập vi phạm)</option>
-              <option value="VIEWER">Chỉ xem — Dashboard, học sinh, xếp hạng, báo cáo tuần</option><option value="ADMIN">Admin (Toàn quyền)</option>
+              <option value="ADMIN">Admin (Toàn quyền)</option>
             </select>
             <div class="btn-row" style="margin-top:14px">
               <button class="btn-primary" data-event-click="h29">Tạo / Cập nhật</button>
@@ -925,7 +940,7 @@ async function beginLogin_(guest) {
     errorBox.textContent='Vui lòng nhập tài khoản và mật khẩu.';errorBox.hidden=false;return;
   }
   loginInProgress=true;submit.disabled=true;guestButton.disabled=true;
-  (guest?guestButton:submit).textContent=guest?'Đang mở quyền xem…':'Đang đăng nhập…';
+  (guest?guestButton:submit).textContent=guest?'Đang mở chế độ xem…':'Đang đăng nhập…';
   document.getElementById('loginForm').setAttribute('aria-busy','true');
   showLoading(true);
   try {
@@ -939,7 +954,7 @@ async function beginLogin_(guest) {
     errorBox.textContent=error.message || 'Không thể đăng nhập. Vui lòng thử lại.';errorBox.hidden=false;
   } finally {
     loginInProgress=false;submit.disabled=false;submit.textContent='Đăng nhập';
-    guestButton.disabled=false;guestButton.textContent='Truy cập Quyền xem (Khách)';
+    guestButton.disabled=false;guestButton.textContent='Truy cập Chế độ xem';
     document.getElementById('loginForm').removeAttribute('aria-busy');
     showLoading(false);
   }
@@ -952,7 +967,8 @@ function finishLogin(role, username) {
     document.getElementById('appShell').hidden=false;
     document.getElementById('guestNotice').hidden=role!=='GUEST';
     document.getElementById('logoutButton').textContent=role==='GUEST'?'Đăng nhập':'Đăng xuất';
-    showToast(role==='GUEST'?'Đã mở chế độ Khách — chỉ xem.':`Đăng nhập thành công (${role})`);
+    const roleLabel={ADMIN:'Quản trị',SCORER:'Giám thị/Cờ đỏ — nhập điểm',VIEWER:'Chỉ xem'}[role];
+    showToast(role==='GUEST'?'Đã mở chế độ xem.':`Đăng nhập thành công — ${roleLabel}`);
     
     // Setup Sidebar based on role
 

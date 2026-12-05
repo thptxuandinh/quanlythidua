@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="./styles.css?v=13.4.2">
+  <link rel="stylesheet" href="./styles.css?v=13.4.3">
 </head>
 <body>
   <div id="loginModal">
@@ -14,13 +14,14 @@
       <div class="login-logo" aria-hidden="true">LMS</div>
       <h1 id="loginTitle">QUẢN LÝ THI ĐUA</h1>
       <p class="login-subtitle">Năm học 2026 – 2027</p>
+      <p class="note">Đăng nhập bằng tài khoản Admin hoặc Giám thị/Cờ đỏ. Nếu chỉ tra cứu, chọn Chế độ xem.</p>
       <label for="loginUsername">Tài khoản</label>
       <input id="loginUsername" autocomplete="username" maxlength="64" placeholder="Nhập tài khoản" required>
       <label for="loginPassword">Mật khẩu</label>
       <input id="loginPassword" autocomplete="current-password" type="password" placeholder="Nhập mật khẩu" required>
       <p id="loginError" role="alert" hidden></p>
       <button id="loginSubmit" class="btn-primary" type="submit">Đăng nhập</button>
-      <button id="guestLogin" class="btn-secondary login-guest" type="button" data-event-click="guestLogin">Truy cập Quyền xem (Khách)</button>
+      <button id="guestLogin" class="btn-secondary login-guest" type="button" data-event-click="guestLogin">Truy cập Chế độ xem</button>
     </form>
   </div>
 
@@ -51,7 +52,7 @@
 
   </nav>
 
-  <main class="main"><p id="guestNotice" class="muted-box" hidden>Chế độ Khách: chỉ xem thông tin, không được thay đổi dữ liệu.</p><div id="app"></div></main>
+  <main class="main"><p id="guestNotice" class="muted-box" hidden>Chế độ xem: chỉ xem thông tin, không được thay đổi dữ liệu.</p><div id="app"></div></main>
   </div>
   <div id="loading" role="status" aria-live="polite"><div class="loader-box"><div class="loader"></div><div>Đang tải dữ liệu...</div></div></div>
   <div id="toast" role="status" aria-live="polite"></div>
@@ -74,7 +75,7 @@
 </div>
 
 
-<script src="./config.js?v=13.4.2" defer></script>
-<script src="./app.js?v=13.4.2" defer></script>
+<script src="./config.js?v=13.4.3" defer></script>
+<script src="./app.js?v=13.4.3" defer></script>
 </body>
 </html>
