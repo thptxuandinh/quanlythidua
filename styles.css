@@ -11,7 +11,7 @@
     .menu-item{padding:13px 14px;border-radius:12px;margin-bottom:8px;color:#fff;cursor:pointer;font-weight:600;transition:.2s}
     .menu-item:hover,.menu-item.active{background:#10b981}
     .main{margin-left:230px;padding:92px 24px 24px}
-    .card{background:#fff;border-radius:18px;padding:18px;margin-bottom:18px;box-shadow:0 8px 24px rgba(15,23,42,.08)}
+    .card{background:#fff;border-radius:18px;padding:18px;margin-bottom:18px;min-width:0;box-shadow:0 8px 24px rgba(15,23,42,.08)}
     .card-title{font-size:24px;font-weight:800;color:#065f46;margin-bottom:14px}
     .sub-title{font-size:18px;font-weight:700;color:#0f766e;margin-bottom:12px}
     .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -55,7 +55,7 @@
     .login-card .note{line-height:1.5;margin:8px 0 20px}
     #loginSubmit{width:100%;padding:14px;font-size:16px}
     #loginError{padding:12px;margin:0 0 16px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:10px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-    @media(max-width:960px){.menu-toggle{display:inline-flex;align-items:center;justify-content:center}.sidebar{width:250px;max-width:85vw;transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility .2s}.sidebar.show{transform:translateX(0);visibility:visible}.sidebar-backdrop{display:block;position:fixed;inset:70px 0 0;background:rgba(15,23,42,.35);border-radius:0;z-index:200}.main{margin-left:0;padding:90px 14px 14px}.grid-2,.grid-3,.grid-4,.stats,.admin-grid{grid-template-columns:1fr}}
+    @media(max-width:960px){.menu-toggle{display:inline-flex;align-items:center;justify-content:center}.sidebar{width:250px;max-width:85vw;transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility .2s}.sidebar.show{transform:translateX(0);visibility:visible}.sidebar-backdrop{display:block;position:fixed;inset:70px 0 0;background:rgba(15,23,42,.35);border-radius:0;z-index:200}.main{margin-left:0;padding:90px 14px 14px}.grid-2,.grid-3,.grid-4,.stats,.admin-grid{grid-template-columns:minmax(0,1fr)}}
     @media(max-width:520px){.header{padding:0 12px;gap:8px}.logo{width:36px;height:36px;flex-shrink:0;margin-right:8px;font-size:13px}.header-title h2{font-size:13px}.header-title span{font-size:11px}.header-actions{gap:6px}.header-actions button{padding:10px;font-size:12px}.login-card{padding:24px 20px}.login-card h1{font-size:22px}.section-head{flex-wrap:wrap}.section-head>div{min-width:0!important;max-width:100%}}
   
 [hidden]{display:none!important}
