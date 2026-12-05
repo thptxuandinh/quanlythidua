@@ -1,0 +1,8 @@
+SECURITY_SETUP_PRIVATE*
+*PRIVATE*
+.clasp*
+.env*
+*.xlsx
+*.csv
+*.zip
+node_modules/

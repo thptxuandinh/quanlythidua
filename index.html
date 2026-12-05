@@ -1,49 +1,12 @@
 <!DOCTYPE html>
-<html>
+<html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <base target="_top">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
-  <title>LMS Quản Lý Thi Đua</title>
-
-  <!-- Favicon & App Icons -->
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-
-  <!-- PWA Manifest -->
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#059669">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="LMS">
-
-  <!-- Open Graph (preview khi share link) -->
-  <meta property="og:title" content="LMS Quản Lý Thi Đua">
-  <meta property="og:description" content="Hệ thống quản lý thi đua học sinh - Năm học 2026-2027">
-  <meta property="og:image" content="icon-512x512.png">
-  <meta property="og:type" content="website">
-
-  <!-- Security Headers -->
-  <meta http-equiv="X-Content-Type-Options" content="nosniff">
-  <meta http-equiv="X-Frame-Options" content="DENY">
-  <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="
-    default-src 'self';
-    script-src 'self' 'unsafe-inline';
-    style-src 'self' 'unsafe-inline';
-    img-src 'self' data: blob:;
-    connect-src 'self' https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com;
-    font-src 'self';
-    frame-src 'none';
-    object-src 'none';
-    base-uri 'self';
-    form-action 'self';
-  ">
-
-  <link rel="stylesheet" href="style.css">
-  <script src="script.js" defer></script>
+  <meta charset="utf-8">
+  <title>LMS Quản lý thi đua</title>
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <!-- Login Modal -->
@@ -51,50 +14,58 @@
     <div class="card" style="width:100%;max-width:400px;margin:20px;">
       <h2 style="text-align:center;color:#059669;margin-bottom:20px;">LMS QUẢN LÝ THI ĐUA</h2>
       <label>Tài khoản</label>
-      <input id="loginUsername" placeholder="Nhập tài khoản" style="margin-bottom:15px;">
+      <input id="loginUsername" autocomplete="username" maxlength="64" placeholder="Nhập tài khoản" style="margin-bottom:15px;">
       <label>Mật khẩu</label>
-      <input id="loginPassword" type="password" placeholder="Nhập mật khẩu" style="margin-bottom:20px;" onkeydown="if(event.key==='Enter') doLogin()">
-      <button class="btn-primary" style="width:100%;padding:12px;font-size:16px;margin-bottom:10px;" onclick="doLogin()">Đăng nhập</button>
-      <button class="btn-secondary" style="width:100%;padding:12px;font-size:16px;" onclick="doGuestLogin()">Truy cập Quyền xem (Khách)</button>
+      <input id="loginPassword" autocomplete="current-password" type="password" placeholder="Nhập mật khẩu" style="margin-bottom:20px;" data-event-keydown="h0">
+      <label>Mã xác thực hai bước (quản trị viên)</label>
+      <input id="loginOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 chữ số từ ứng dụng xác thực" style="margin-bottom:20px">
+      <button class="btn-primary" style="width:100%;padding:12px;font-size:16px;margin-bottom:10px;" data-event-click="h1">Đăng nhập</button>
     </div>
   </div>
 
   <div class="header">
     <div style="display:flex;align-items:center">
-      <img src="favicon-32x32.png" alt="LMS" style="width:32px;height:32px;border-radius:6px;margin-right:8px;">
+      <div class="logo">LMS</div>
       <div class="header-title"><h2>QUẢN LÝ THI ĐUA</h2><span>Năm học 2026 - 2027</span></div>
     </div>
-    <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+    <button class="btn-secondary" data-event-click="h2">Đăng xuất</button><button class="menu-toggle" data-event-click="h3">☰</button>
   </div>
 
   <div class="sidebar">
-    <div class="menu-item active" data-page="dashboard" onclick="openPage('dashboard',this)">🏠 Dashboard tuần</div>
-    <div class="menu-item" data-page="form" onclick="openPage('form',this)">📝 Nhập vi phạm</div>
-    <div class="menu-item" data-page="student" onclick="openPage('student',this)">👨‍🎓 Tổng hợp học sinh</div>
-    <div class="menu-item" data-page="rank" onclick="openPage('rank',this)">🏫 Xếp hạng lớp</div>
-    <div class="menu-item" data-page="week" onclick="openPage('week',this)">📊 Báo cáo tuần</div>
-    <div class="menu-item" data-page="classSchedule" onclick="openPage('classSchedule',this)">📋 Sắp xếp lớp</div>
-    <div class="menu-item" data-page="score" onclick="openPage('score',this)">📚 Tính điểm & xếp hạng</div>
-    <div class="menu-item" data-page="export" onclick="openPage('export',this)">📥 Xuất Excel</div>
-    <div class="menu-item" data-page="admin" onclick="openPage('admin',this)">⚙️ Quản trị</div>
+    <div class="menu-item active" data-page="dashboard" data-event-click="h4">🏠 Dashboard tuần</div>
+    <div class="menu-item" data-page="form" data-event-click="h5">📝 Nhập vi phạm</div>
+    <div class="menu-item" data-page="student" data-event-click="h6">👨‍🎓 Tổng hợp học sinh</div>
+    <div class="menu-item" data-page="rank" data-event-click="h7">🏫 Xếp hạng lớp</div>
+    <div class="menu-item" data-page="week" data-event-click="h8">📊 Báo cáo tuần</div>
+    <div class="menu-item" data-page="classSchedule" data-event-click="liveSchedule">📋 Sắp xếp lớp</div>
+    <div class="menu-item" data-page="score" data-event-click="h9">📚 Tính điểm & xếp hạng</div>
+    <div class="menu-item" data-page="export" data-event-click="h10">📥 Xuất Excel</div>
+    <div class="menu-item" data-page="admin" data-event-click="h11">⚙️ Quản trị</div>
+
 
   </div>
 
-  <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
-  <div class="main"><div id="app" style="display:none;"></div></div>
+  <div class="main"><div id="app"></div></div>
   <div id="loading"><div class="loader-box"><div class="loader"></div><div>Đang tải dữ liệu...</div></div></div>
   <div id="toast"></div>
+
 
 <div id="violationModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:2000">
 <div class="card" style="width:700px;margin:70px auto;max-height:80vh;overflow:auto">
 <h3 id="violationTitle">Danh sách lỗi</h3>
 <div id="violationList"></div>
 <div class="btn-row">
-<button class="btn-danger" id="btnDeleteViolation" onclick="deleteSelectedViolation()">🗑 Xóa lỗi đã chọn</button>
-<button class="btn-secondary" onclick="closeViolationModal()">Đóng</button>
+<button class="btn-danger" data-event-click="h12">🗑 Xóa lỗi đã chọn</button>
+<button class="btn-secondary" data-event-click="h13">Đóng</button>
 </div>
 <hr>
 <h4>Audit log</h4>
 <div id="auditList"></div>
 </div>
 </div>
+
+
+<script src="./config.js" defer></script>
+<script src="./app.js" defer></script>
+</body>
+</html>
