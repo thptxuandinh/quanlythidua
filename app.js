@@ -6,7 +6,8 @@ if (window.top !== window.self) {
 const allowedPages_ = Object.freeze({
   ADMIN:['dashboard','form','student','rank','week','classSchedule','score','export','admin'],
   SCORER:['dashboard','form','student','rank','week'],
-  VIEWER:['dashboard','rank']
+  VIEWER:['dashboard','student','rank','week'],
+  GUEST:['dashboard','student','rank','week']
 });
 const transport_ = (() => {
   let auth=null, generation=0, timer=null;
@@ -16,6 +17,9 @@ const transport_ = (() => {
     document.getElementById('app').replaceChildren();
     document.getElementById('violationList').replaceChildren();
     document.getElementById('auditList').replaceChildren();
+    document.getElementById('auditSection').hidden=true;
+    document.getElementById('btnDeleteViolation').hidden=true;
+    document.getElementById('guestNotice').hidden=true;
     document.getElementById('violationTitle').textContent='Danh sách lỗi';
     if (typeof currentViolationIds!=='undefined') currentViolationIds=[];
     document.getElementById('violationModal').style.display='none';
@@ -59,16 +63,17 @@ const transport_ = (() => {
   }
   async function call(method,args) {
     const current=generation;
-    if (method!=='login' && (!auth || auth.expiresAt<=Date.now())) { clear(); throw new Error('Vui lòng đăng nhập lại.'); }
+    const entering=method==='login'||method==='guest';
+    if (!entering && (!auth || auth.expiresAt<=Date.now())) { clear(); throw new Error('Vui lòng đăng nhập lại.'); }
     const payload={method,args,requestId:crypto.randomUUID()};
-    if (auth && method!=='login') Object.assign(payload,{token:auth.token,csrf:auth.csrf});
+    if (auth && !entering) Object.assign(payload,{token:auth.token,csrf:auth.csrf});
     const body=await send(payload);
     if (current!==generation) throw new Error('Phiên đăng nhập đã thay đổi.');
     if (!body.success) {
       if (body.code==='UNAUTHENTICATED') clear();
       throw new Error(body.error || 'Không thể hoàn tất thao tác.');
     }
-    if (method==='login') {
+    if (entering) {
       const result=body.result;
       if (!result?.token || !result.csrf || !allowedPages_[result.role] || result.expiresAt<=Date.now()) throw new Error('Thông tin phiên không hợp lệ.');
       auth={token:result.token,csrf:result.csrf,expiresAt:result.expiresAt};
@@ -380,7 +385,7 @@ async function renderRankPage(){
         <div style="display:flex; gap:12px; flex-wrap:wrap; width:100%; align-items:flex-end;">
           <div style="flex:1; min-width:150px;"><label>Tuần</label><select id="rankWeek" data-event-change="h24"></select></div>
           <div style="flex:1; min-width:150px;"><label>Ca học</label><select id="rankCa" data-event-change="h24"><option value="">Tất cả các ca</option><option value="SANG">Ca Sáng</option><option value="CHIEU">Ca Chiều</option></select></div>
-          <div><button class="btn-primary" style="padding:8px 16px; min-height:38px; display:flex; align-items:center; gap:6px;" data-event-click="h25">📥 Xuất Excel bảng này</button></div>
+          <div ${window.currentUserRole==='ADMIN'?'':'hidden'}><button class="btn-primary" style="padding:8px 16px; min-height:38px; display:flex; align-items:center; gap:6px;" data-event-click="h25">📥 Xuất Excel bảng này</button></div>
         </div>
       </div>
       <div class="table-wrap"><table><thead><tr><th>Hạng</th><th>Khối</th><th>Lớp</th><th>Số HS vi phạm</th><th>Tổng lỗi</th><th>Tổng điểm trừ</th><th>Điểm nề nếp</th><th>SHTT</th><th>ĐHT</th><th>Kết quả thi đua</th></tr></thead><tbody id="rankTable"></tbody></table></div>
@@ -396,6 +401,7 @@ async function renderRankPage(){
 }
 
 async function exportCurrentRankExcel() {
+  if(window.currentUserRole!=='ADMIN')return showToast('Chỉ quản trị viên được xuất file.','error');
   const tuan = document.getElementById('rankWeek').value;
   const ca = document.getElementById('rankCa').value;
   await safeTask(async () => {
@@ -577,7 +583,7 @@ async function renderAdminPage(){
             <label style="margin-top:10px">Quyền</label>
             <select id="adminRole">
               <option value="SCORER">Giám thị / Cờ đỏ (Chỉ nhập vi phạm)</option>
-              <option value="VIEWER">Chỉ xem số liệu tổng hợp</option><option value="ADMIN">Admin (Toàn quyền)</option>
+              <option value="VIEWER">Chỉ xem — Dashboard, học sinh, xếp hạng, báo cáo tuần</option><option value="ADMIN">Admin (Toàn quyền)</option>
             </select>
             <div class="btn-row" style="margin-top:14px">
               <button class="btn-primary" data-event-click="h29">Tạo / Cập nhật</button>
@@ -833,16 +839,21 @@ async function saveScoreV123(){
 let currentViolationIds=[];
 
 async function openStudentViolation(idHs,name){
+  const canManage=window.currentUserRole==='ADMIN';
+  document.getElementById('btnDeleteViolation').hidden=!canManage;
+  document.getElementById('auditSection').hidden=!canManage;
+  document.getElementById('auditList').replaceChildren();
+  document.getElementById('violationList').textContent='Đang tải chi tiết…';
   document.getElementById('violationModal').style.display='block';
   document.getElementById('violationTitle').innerText='Danh sách lỗi: '+name;
-  const tuan=(document.querySelector('select[id="weekSelect"]')||{}).value||'';
+  const tuan=(document.getElementById('studentWeek')||document.getElementById('weekSelect')||{}).value||'';
   const data=await gs('getChiTietLoiHocSinh',idHs,tuan);
   document.getElementById('violationList').innerHTML=data.length?data.map(x=>`
   <div class="muted-box">
-  <input type="checkbox" class="vpCheck" value="${escapeHtml(x.ID_VP)}">
+  ${canManage?`<input type="checkbox" class="vpCheck" value="${escapeHtml(x.ID_VP)}">`:''}
   ${escapeHtml(x.NGAY_VP)} | ${escapeHtml(x.TEN_LOI)} | -${escapeHtml(x.DIEM_TRU)} điểm
   </div>`).join(''):'Không có lỗi';
-  loadAuditLog();
+  if(canManage)await loadAuditLog();
 }
 
 function closeViolationModal(){
@@ -850,6 +861,7 @@ function closeViolationModal(){
 }
 
 async function deleteSelectedViolation(){
+ if(window.currentUserRole!=='ADMIN')return showToast('Chỉ quản trị viên được xóa vi phạm.','error');
  const ids=[...document.querySelectorAll('.vpCheck:checked')].map(x=>x.value);
  if(!ids.length){showToast('Chưa chọn lỗi cần xóa','error');return;}
  if(!confirm('Xác nhận xóa '+ids.length+' lỗi?')) return;
@@ -860,6 +872,7 @@ async function deleteSelectedViolation(){
 }
 
 async function loadAuditLog(){
+ if(window.currentUserRole!=='ADMIN')return;
  const data=await gs('getAuditLog');
  document.getElementById('auditList').innerHTML=data.slice(0,20).map(x=>
  `<div>${escapeHtml(x.THOI_GIAN)} | ${escapeHtml(x.ACTION)} | ${escapeHtml(x.ID_VP)}</div>`
@@ -898,21 +911,25 @@ window.onerror = function(message){ showToast('Lỗi giao diện: ' + message, '
   window.currentUserRole = null;
   
 let loginInProgress=false;
-async function doLogin() {
+async function doLogin() { return beginLogin_(false); }
+async function doGuestLogin() { return beginLogin_(true); }
+async function beginLogin_(guest) {
   if(loginInProgress)return;
   const errorBox=document.getElementById('loginError');
   errorBox.hidden=true;errorBox.textContent='';
   const user = document.getElementById('loginUsername').value.trim();
   const pass = document.getElementById('loginPassword').value;
   const submit=document.getElementById('loginSubmit');
-  if (!user || !pass) {
+  const guestButton=document.getElementById('guestLogin');
+  if (!guest && (!user || !pass)) {
     errorBox.textContent='Vui lòng nhập tài khoản và mật khẩu.';errorBox.hidden=false;return;
   }
-  loginInProgress=true;submit.disabled=true;submit.textContent='Đang đăng nhập…';
+  loginInProgress=true;submit.disabled=true;guestButton.disabled=true;
+  (guest?guestButton:submit).textContent=guest?'Đang mở quyền xem…':'Đang đăng nhập…';
   document.getElementById('loginForm').setAttribute('aria-busy','true');
   showLoading(true);
   try {
-    const res = await gs('login', user, pass);
+    const res = guest?await gs('guest'):await gs('login', user, pass);
     if (res && res.success) {
       await finishLogin(res.role, res.username);
     } else {
@@ -922,6 +939,7 @@ async function doLogin() {
     errorBox.textContent=error.message || 'Không thể đăng nhập. Vui lòng thử lại.';errorBox.hidden=false;
   } finally {
     loginInProgress=false;submit.disabled=false;submit.textContent='Đăng nhập';
+    guestButton.disabled=false;guestButton.textContent='Truy cập Quyền xem (Khách)';
     document.getElementById('loginForm').removeAttribute('aria-busy');
     showLoading(false);
   }
@@ -932,7 +950,9 @@ function finishLogin(role, username) {
     document.getElementById('loginPassword').value='';
     document.getElementById('loginModal').style.display = 'none';
     document.getElementById('appShell').hidden=false;
-    showToast(`Đăng nhập thành công (${role})`);
+    document.getElementById('guestNotice').hidden=role!=='GUEST';
+    document.getElementById('logoutButton').textContent=role==='GUEST'?'Đăng nhập':'Đăng xuất';
+    showToast(role==='GUEST'?'Đã mở chế độ Khách — chỉ xem.':`Đăng nhập thành công (${role})`);
     
     // Setup Sidebar based on role
 
@@ -942,6 +962,7 @@ function finishLogin(role, username) {
   }
 
 const uiHandlers_ = {
+  guestLogin: function(event) { doGuestLogin() },
   h0: function(event) { if(event.key==='Enter') doLogin() },
   h1: function(event) { event.preventDefault();doLogin() },
   h2: function(event) { logoutLms() },
