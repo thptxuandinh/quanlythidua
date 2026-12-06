@@ -910,7 +910,7 @@ window.onerror = function(message){ showToast('Lỗi giao diện: ' + message, '
     if([...pass].length<15||new TextEncoder().encode(pass).length>72)return showToast('Mật khẩu cần ít nhất 15 ký tự và tối đa 72 byte UTF-8.','error');
     const button=document.getElementById('adminCreateAccount'),passwordInput=document.getElementById('adminPass');
     accountCreateInProgress_=true;button.disabled=true;
-    try { await safeTask(async()=>{ 
+    try { await safeTask(async()=>{
       const res = await gs('taoTaiKhoan', user, pass, role); 
       showToast(res.message || 'Đã tạo tài khoản');
       if(document.getElementById('adminUser'))document.getElementById('adminUser').value='';
