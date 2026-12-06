@@ -13,7 +13,9 @@ const transport_ = (() => {
   let auth=null, generation=0, timer=null;
   function clear() {
     auth=null; generation++; clearTimeout(timer);
-    window.currentUserRole=null; window.currentRankData=null;
+    window.currentUserRole=null; window.currentUsername=null; window.currentRankData=null;
+    if (typeof clearPasswordDialog_==='function') clearPasswordDialog_();
+    document.getElementById('accountPasswordButton').hidden=true;
     document.getElementById('app').replaceChildren();
     document.getElementById('violationList').replaceChildren();
     document.getElementById('auditList').replaceChildren();
@@ -593,15 +595,16 @@ async function renderAdminPage(){
       <div class="admin-grid">
           <div class="card" style="margin:0">
             <div class="sub-title">🔑 Quản lý Tài khoản</div>
-            <label>Tài khoản</label><input id="adminUser">
-            <label style="margin-top:10px">Mật khẩu</label><input id="adminPass" type="password" autocomplete="new-password">
+            <label for="adminUser">Tài khoản</label><input id="adminUser" autocomplete="off" maxlength="64">
+            <label for="adminPass" style="margin-top:10px">Mật khẩu</label><input id="adminPass" type="password" autocomplete="new-password" minlength="15" maxlength="72">
+            <p class="note">Mật khẩu ít nhất 15 ký tự. Để đổi mật khẩu tài khoản đã có, chọn nút bên cạnh tài khoản trong danh sách.</p>
             <label style="margin-top:10px">Quyền</label>
             <select id="adminRole">
               <option value="SCORER">Giám thị / Cờ đỏ (Chỉ nhập vi phạm)</option>
               <option value="ADMIN">Admin (Toàn quyền)</option>
             </select>
             <div class="btn-row" style="margin-top:14px">
-              <button class="btn-primary" data-event-click="h29">Tạo / Cập nhật</button>
+              <button id="adminCreateAccount" class="btn-primary" data-event-click="h29">Tạo tài khoản</button>
             </div>
             <div style="margin-top:20px;max-height:200px;overflow-y:auto;">
               <table style="font-size:13px;"><tbody id="adminAccountsTable"></tbody></table>
@@ -897,31 +900,107 @@ async function loadAuditLog(){
 window.onerror = function(message){ showToast('Lỗi giao diện: ' + message, 'error'); };
 
 
+  let accountCreateInProgress_=false;
   async function saveAdminAccount(){
+    if(accountCreateInProgress_)return;
     const user = document.getElementById('adminUser').value;
     const pass = document.getElementById('adminPass').value;
     const role = document.getElementById('adminRole').value;
     if(!user || !pass) return showToast('Vui lòng nhập đủ thông tin', 'error');
-    await safeTask(async()=>{ 
+    if([...pass].length<15||new TextEncoder().encode(pass).length>72)return showToast('Mật khẩu cần ít nhất 15 ký tự và tối đa 72 byte UTF-8.','error');
+    const button=document.getElementById('adminCreateAccount'),passwordInput=document.getElementById('adminPass');
+    accountCreateInProgress_=true;button.disabled=true;
+    try { await safeTask(async()=>{ 
       const res = await gs('taoTaiKhoan', user, pass, role); 
       showToast(res.message || 'Đã tạo tài khoản');
-      document.getElementById('adminUser').value=''; 
-      document.getElementById('adminPass').value=''; 
-      await loadAdminAccounts();
-    });
+      if(document.getElementById('adminUser'))document.getElementById('adminUser').value='';
+      if(document.getElementById('adminAccountsTable'))await loadAdminAccounts();
+    }); } finally { accountCreateInProgress_=false;button.disabled=false;passwordInput.value=''; }
   }
   async function loadAdminAccounts(){
     const data = await gs('getDanhSachTaiKhoan');
-    document.getElementById('adminAccountsTable').innerHTML = data.map(x=>`<tr><td><b>${escapeHtml(x.USERNAME)}</b><br><span style="font-size:11px;color:#666">${escapeHtml(x.ROLE)}</span></td><td style="text-align:right"><button class="btn-secondary" style="padding:4px 8px;font-size:12px;background:#fef2f2;color:#dc2626;border:none" data-action="delete-account" data-user="${escapeHtml(x.USERNAME)}">Xóa</button></td></tr>`).join('');
+    document.getElementById('adminAccountsTable').innerHTML = data.map(x=>`<tr><td><b>${escapeHtml(x.USERNAME)}</b><br><span style="font-size:11px;color:#666">${escapeHtml(x.ROLE)}</span></td><td style="text-align:right"><button class="btn-secondary" style="padding:4px 8px;font-size:12px;margin-bottom:6px" data-action="password-reset" data-user="${escapeHtml(x.USERNAME)}">${x.USERNAME===window.currentUsername?'Đổi mật khẩu của tôi':'Đặt lại mật khẩu'}</button><button class="btn-secondary" style="padding:4px 8px;font-size:12px;background:#fef2f2;color:#dc2626;border:none" data-action="delete-account" data-user="${escapeHtml(x.USERNAME)}" ${x.USERNAME===window.currentUsername?'disabled':''}>Vô hiệu hóa</button></td></tr>`).join('');
   }
   async function deleteAdminAccount(username){
-    if(!confirm(`Xóa tài khoản ${username}?`)) return;
+    if(!confirm(`Vô hiệu hóa tài khoản ${username}?`)) return;
     await safeTask(async()=>{
       await gs('xoaTaiKhoan', username);
-      showToast('Đã xóa');
+      showToast('Đã vô hiệu hóa tài khoản');
       await loadAdminAccounts();
     });
   }
+
+let passwordDialogTarget_=null, passwordInProgress_=false, passwordDialogFocus_=null;
+function clearPasswordDialog_() {
+  passwordDialogTarget_=null;passwordInProgress_=false;
+  const modal=document.getElementById('passwordModal');modal.hidden=true;
+  document.getElementById('passwordForm').reset();
+  document.getElementById('passwordForm').removeAttribute('aria-busy');
+  document.getElementById('passwordTarget').textContent='';
+  document.getElementById('passwordError').textContent='';
+  document.getElementById('passwordError').hidden=true;
+  document.getElementById('passwordSubmit').disabled=false;
+  document.getElementById('passwordCancel').disabled=false;
+}
+function closePasswordDialog_() {
+  if(passwordInProgress_)return;
+  clearPasswordDialog_();
+  if(passwordDialogFocus_?.isConnected)passwordDialogFocus_.focus({preventScroll:true});
+  passwordDialogFocus_=null;
+}
+function openPasswordDialog_(target) {
+  if(passwordInProgress_ || !window.currentUsername || !['ADMIN','SCORER','VIEWER'].includes(window.currentUserRole))return;
+  if(target!==window.currentUsername && window.currentUserRole!=='ADMIN')return;
+  clearPasswordDialog_();passwordDialogTarget_=String(target);passwordDialogFocus_=document.activeElement;
+  const own=target===window.currentUsername;
+  document.getElementById('passwordTitle').textContent=own?'Đổi mật khẩu của tôi':'Đặt lại mật khẩu';
+  document.getElementById('passwordTarget').textContent=passwordDialogTarget_;
+  document.getElementById('passwordCurrentRow').hidden=!own;
+  document.getElementById('passwordCurrent').required=own;
+  document.getElementById('passwordHelp').textContent='Mật khẩu cần ít nhất 15 ký tự, tối đa 72 byte UTF-8. '+(own?'Sau khi lưu, bạn cần đăng nhập lại bằng mật khẩu mới.':'Sau khi lưu, các phiên cũ của tài khoản này sẽ bị thu hồi.');
+  document.getElementById('passwordModal').hidden=false;
+  document.getElementById(own?'passwordCurrent':'passwordNew').focus();
+}
+async function submitPassword_() {
+  if(passwordInProgress_ || !passwordDialogTarget_)return;
+  const target=passwordDialogTarget_,own=target===window.currentUsername;
+  const current=document.getElementById('passwordCurrent').value;
+  const next=document.getElementById('passwordNew').value;
+  const errorBox=document.getElementById('passwordError');
+  errorBox.hidden=true;errorBox.textContent='';
+  const invalid=next!==document.getElementById('passwordConfirm').value?'Mật khẩu nhập lại chưa khớp.':
+    [...next].length<15 || new TextEncoder().encode(next).length>72?'Mật khẩu cần ít nhất 15 ký tự và tối đa 72 byte UTF-8.':
+    own&&!current?'Vui lòng nhập mật khẩu hiện tại.':'';
+  if(invalid){errorBox.textContent=invalid;errorBox.hidden=false;return;}
+  passwordInProgress_=true;
+  document.getElementById('passwordSubmit').disabled=true;
+  document.getElementById('passwordCancel').disabled=true;
+  document.getElementById('passwordForm').setAttribute('aria-busy','true');
+  try {
+    const result=own?await gs('doiMatKhau',current,next):await gs('datLaiMatKhau',target,next);
+    clearPasswordDialog_();
+    if(own)transport_.clear();
+    showToast(result.message || 'Đã lưu mật khẩu.');
+  } catch(error) {
+    if(passwordDialogTarget_===target){errorBox.textContent=error.message || 'Không thể lưu mật khẩu.';errorBox.hidden=false;}
+  } finally {
+    passwordInProgress_=false;document.getElementById('passwordCurrent').value='';
+    document.getElementById('passwordSubmit').disabled=false;
+    document.getElementById('passwordCancel').disabled=false;
+    document.getElementById('passwordForm').removeAttribute('aria-busy');
+  }
+}
+document.addEventListener('keydown',event=>{
+  const modal=document.getElementById('passwordModal');if(modal.hidden)return;
+  if(event.key==='Escape'){event.preventDefault();closePasswordDialog_();}
+  if(event.key==='Tab'){
+    const controls=[...modal.querySelectorAll('input,button')].filter(el=>!el.disabled&&!el.closest('[hidden]'));
+    if(!controls.length){event.preventDefault();return;}
+    const first=controls[0],last=controls[controls.length-1];
+    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+  }
+});
 
   window.currentUserRole = null;
   
@@ -962,6 +1041,8 @@ async function beginLogin_(guest) {
 
 function finishLogin(role, username) {
     window.currentUserRole = role;
+    window.currentUsername=String(username);
+    document.getElementById('accountPasswordButton').hidden=role==='GUEST';
     document.getElementById('loginPassword').value='';
     document.getElementById('loginModal').style.display = 'none';
     document.getElementById('appShell').hidden=false;
@@ -978,6 +1059,9 @@ function finishLogin(role, username) {
   }
 
 const uiHandlers_ = {
+  selfPassword: function(event) { openPasswordDialog_(window.currentUsername); },
+  passwordClose: function(event) { closePasswordDialog_(); },
+  passwordSubmit: function(event) { event.preventDefault();submitPassword_(); },
   guestLogin: function(event) { doGuestLogin() },
   h0: function(event) { if(event.key==='Enter') doLogin() },
   h1: function(event) { event.preventDefault();doLogin() },
@@ -1030,6 +1114,7 @@ document.addEventListener('click', event => {
   const el=event.target.closest('[data-action]'); if (!el) return;
   if (el.dataset.action==='student') safeTask(()=>openStudentViolation(el.dataset.id,el.dataset.name));
   if (el.dataset.action==='delete-account') deleteAdminAccount(el.dataset.user);
+  if (el.dataset.action==='password-reset') openPasswordDialog_(el.dataset.user);
 });
 
 async function renderClassSchedulePage() {

@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="./styles.css?v=13.4.3">
+  <link rel="stylesheet" href="./styles.css?v=13.4.4">
 </head>
 <body>
   <div id="loginModal">
@@ -48,8 +48,7 @@
     <div class="menu-item" data-page="score" data-event-click="h9">📚 Tính điểm & xếp hạng</div>
     <div class="menu-item" data-page="export" data-event-click="h10">📥 Xuất Excel</div>
     <div class="menu-item" data-page="admin" data-event-click="h11">⚙️ Quản trị</div>
-
-
+    <button id="accountPasswordButton" class="account-action" type="button" data-event-click="selfPassword" hidden>🔑 Đổi mật khẩu của tôi</button>
   </nav>
 
   <main class="main"><p id="guestNotice" class="muted-box" hidden>Chế độ xem: chỉ xem thông tin, không được thay đổi dữ liệu.</p><div id="app"></div></main>
@@ -74,8 +73,20 @@
 </div>
 </div>
 
+<div id="passwordModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="passwordTitle" hidden>
+  <form id="passwordForm" class="card password-dialog" data-event-submit="passwordSubmit">
+    <h3 id="passwordTitle">Đổi mật khẩu</h3>
+    <p>Tài khoản: <strong id="passwordTarget"></strong></p>
+    <div id="passwordCurrentRow"><label for="passwordCurrent">Mật khẩu hiện tại</label><input id="passwordCurrent" type="password" autocomplete="current-password"></div>
+    <label for="passwordNew">Mật khẩu mới</label><input id="passwordNew" type="password" autocomplete="new-password" minlength="15" maxlength="72" required>
+    <label for="passwordConfirm">Nhập lại mật khẩu mới</label><input id="passwordConfirm" type="password" autocomplete="new-password" minlength="15" maxlength="72" required>
+    <p id="passwordHelp" class="note"></p>
+    <p id="passwordError" class="form-error" role="alert" hidden></p>
+    <div class="btn-row"><button id="passwordSubmit" class="btn-primary" type="submit">Lưu mật khẩu</button><button id="passwordCancel" class="btn-secondary" type="button" data-event-click="passwordClose">Hủy</button></div>
+  </form>
+</div>
 
-<script src="./config.js?v=13.4.3" defer></script>
-<script src="./app.js?v=13.4.3" defer></script>
+<script src="./config.js?v=13.4.4" defer></script>
+<script src="./app.js?v=13.4.4" defer></script>
 </body>
 </html>
