@@ -640,6 +640,7 @@ async function renderAdminPage(){
       </div>
       <div class="note">Sau khi thêm mới, dữ liệu sẽ tự xuất hiện ở các menu chọn tương ứng.</div>
     </div>`;
+  await safeTask(loadAdminAccounts);
 }
 async function saveAdminClass(){
   const payload = { KHOI: document.getElementById('adminKhoiLop').value, TEN_LOP: document.getElementById('adminTenLop').value };
