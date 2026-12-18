@@ -73,7 +73,9 @@ const transport_ = (() => {
     if (current!==generation) throw new Error('Phiên đăng nhập đã thay đổi.');
     if (!body.success) {
       if (body.code==='UNAUTHENTICATED') clear();
-      throw new Error(body.error || 'Không thể hoàn tất thao tác.');
+      const error=new Error(body.error || 'Không thể hoàn tất thao tác.');
+      error.code=body.code;
+      throw error;
     }
     if (entering) {
       const result=body.result;
@@ -242,17 +244,102 @@ async function loadDashboardData(){
   });
 }
 
+// Keep dependencies and pending reads local to the mounted form.
+const formStates_ = new WeakMap();
+const optionPrompts_ = {khoi:'khối',lop:'lớp',hocSinh:'học sinh',nhomLoi:'nhóm lỗi',maLoi:'lỗi vi phạm'};
+function resetOptions_(select, prompt) {
+  const state=formStates_.get(select);
+  state.revision++;
+  state.reload=null;
+  state.retry.hidden=true;
+  state.message.textContent='';
+  select.replaceChildren(new Option(prompt || '-- Chọn '+optionPrompts_[select.id]+' --',''));
+  select.disabled=true;
+  select.removeAttribute('aria-busy');
+}
+function configureEntry_(form) {
+  // Apps Script serializes requests with a script lock. Avoid competing for it
+  // when opening the form; a failed read must not block later reads.
+  let pending=Promise.resolve();
+  const queue=task=>{pending=pending.then(task,task);return pending;};
+  for(const select of form.querySelectorAll('select')){
+    const message=document.createElement('div'),retry=document.createElement('button');
+    message.className='note';message.setAttribute('role','status');
+    retry.className='btn-secondary';retry.type='button';retry.textContent='Thử lại';
+    retry.setAttribute('aria-label','Tải lại danh sách '+optionPrompts_[select.id]);
+    select.after(message,retry);
+    formStates_.set(select,{message,retry,revision:0,queue});
+    retry.addEventListener('click',()=>formStates_.get(select).reload?.());
+    resetOptions_(select);
+  }
+}
+function loadOptions_(select, fetchList, makeOption=x=>new Option(x,x)) {
+  const state=formStates_.get(select),label=optionPrompts_[select.id];
+  resetOptions_(select,'Đang tải '+label+'…');
+  select.setAttribute('aria-busy','true');
+  const rev=state.revision,active=()=>select.isConnected && state.revision===rev;
+  return state.queue(async()=>{
+    if(!active())return;
+    try {
+      let list;
+      try { list=await fetchList(); }
+      catch(error) {
+        if(!active() || (error.code!=='BUSY' && !(error instanceof TypeError)))throw error;
+        await new Promise(resolve=>setTimeout(resolve,800));
+        if(!active())return;
+        list=await fetchList();
+      }
+      if(!active())return;
+      if(!Array.isArray(list) || !list.length)throw new Error('Không có '+label+' phù hợp trong danh mục.');
+      select.replaceChildren(new Option('-- Chọn '+label+' --',''),...list.map(makeOption));
+      select.disabled=false;
+    } catch(error) {
+      if(!active())return;
+      select.replaceChildren(new Option('Chưa tải được '+label,''));
+      state.message.textContent=error instanceof TypeError?'Kết nối bị gián đoạn. Vui lòng thử lại.':error.message;
+      state.retry.hidden=false;
+      state.reload=()=>loadOptions_(select,fetchList,makeOption);
+    } finally {
+      if(active())select.removeAttribute('aria-busy');
+    }
+  });
+}
+async function loadEntryGrades_(select) {
+  // Use the complete catalog for the school's standard class codes. Keep
+  // class identifiers as strings: 10A01 and 10A1 are separate classes.
+  let classes;
+  try { classes=await gs('getLop'); }
+  catch(error) {
+    if(!select.isConnected || ['UNAUTHENTICATED','FORBIDDEN','RATE_LIMIT'].includes(error.code))throw error;
+  }
+  if(!select.isConnected)return [];
+  const state=formStates_.get(select);
+  if(Array.isArray(classes) && classes.length && classes.every(name=>/^(10|11|12)[A-Za-z]+[0-9]+$/.test(name))){
+    const byGrade=new Map();
+    for(const name of new Set(classes)){
+      const grade=name.slice(0,2);
+      if(!byGrade.has(grade))byGrade.set(grade,[]);
+      byGrade.get(grade).push(name);
+    }
+    for(const list of byGrade.values())list.sort((a,b)=>a.localeCompare(b,'vi',{numeric:true})||a.localeCompare(b,'vi'));
+    state.byGrade=byGrade;
+    return [...byGrade.keys()].sort();
+  }
+  // Nonstandard class names need the explicit KHOI field from Sheets.
+  state.byGrade=null;
+  return gs('getKhoi');
+}
 async function renderFormPage(){
   document.getElementById('app').innerHTML = `
-    <div class="card">
+    <div class="card" id="violationEntry">
       <div class="card-title">📝 Nhập vi phạm</div>
       <div class="grid-2">
         <div><label>Ngày vi phạm</label><input type="date" id="ngayVP"></div>
-        <div><label>Khối</label><select id="khoi" data-event-change="h15"></select></div>
-        <div><label>Lớp</label><select id="lop" data-event-change="h16"></select></div>
-        <div><label>Học sinh</label><select id="hocSinh"></select></div>
-        <div><label>Nhóm lỗi</label><select id="nhomLoi" data-event-change="h17"></select></div>
-        <div><label>Lỗi vi phạm</label><select id="maLoi" data-event-change="h18"></select></div>
+        <div><label for="khoi">Khối</label><select id="khoi" data-event-change="h15"></select></div>
+        <div><label for="lop">Lớp</label><select id="lop" data-event-change="h16"></select></div>
+        <div><label for="hocSinh">Học sinh</label><select id="hocSinh"></select></div>
+        <div><label for="nhomLoi">Nhóm lỗi</label><select id="nhomLoi" data-event-change="h17"></select></div>
+        <div><label for="maLoi">Lỗi vi phạm</label><select id="maLoi" data-event-change="h18"></select></div>
         <div><label>Điểm trừ chuẩn</label><input id="diemGoc" readonly></div>
         <div><label>Số lần / mức độ</label><input id="soLan" type="number" min="1" step="1" value="1" data-event-input="h19"></div>
         <div><label>Điểm trừ thực tế</label><input id="diemTru" type="number" step="0.01" data-event-input="h20"></div>
@@ -264,72 +351,61 @@ async function renderFormPage(){
         <button class="btn-secondary" data-event-click="h22">↺ Đặt lại</button>
       </div>
     </div>`;
-  document.getElementById('ngayVP').value = todayStr();
-  await safeTask(async()=>{
-    const [khoiList, nhomList] = await Promise.all([gs('getKhoi'), gs('getNhomLoi')]);
-    document.getElementById('khoi').innerHTML = `<option value="">-- Chọn khối --</option>` + khoiList.map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
-    document.getElementById('nhomLoi').innerHTML = `<option value="">-- Chọn nhóm lỗi --</option>` + nhomList.map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
-    document.getElementById('lop').innerHTML = `<option value="">-- Chọn lớp --</option>`;
-    document.getElementById('hocSinh').innerHTML = `<option value="">-- Chọn học sinh --</option>`;
-    document.getElementById('maLoi').innerHTML = `<option value="">-- Chọn lỗi --</option>`;
-  });
+  const form=document.getElementById('violationEntry');
+  configureEntry_(form);
+  currentBaseScore=0;autoFillActualScore=true;
+  document.getElementById('ngayVP').value=todayStr();
+  const grades=form.querySelector('#khoi'),groups=form.querySelector('#nhomLoi');
+  const gradeRead=loadOptions_(grades,()=>loadEntryGrades_(grades));
+  const groupRead=loadOptions_(groups,()=>gs('getNhomLoi'));
+  await Promise.allSettled([gradeRead,groupRead]);
 }
-function resetFormViPham(){ 
-  autoFillActualScore=true; 
-  currentBaseScore=0; 
-  if (currentPage !== 'form' || !document.getElementById('ngayVP')) return;
-  document.getElementById('ngayVP').value = todayStr();
-  document.getElementById('khoi').value = '';
-  document.getElementById('lop').innerHTML = '<option value="">-- Chọn lớp --</option>';
-  document.getElementById('hocSinh').innerHTML = '<option value="">-- Chọn học sinh --</option>';
-  document.getElementById('nhomLoi').value = '';
-  document.getElementById('maLoi').innerHTML = '<option value="">-- Lỗi vi phạm --</option>';
-  document.getElementById('diemGoc').value = '';
-  document.getElementById('soLan').value = '1';
-  document.getElementById('diemTru').value = '';
-  document.getElementById('ghiChu').value = '';
+function resetFormViPham(){
+  if(currentPage!=='form'||!document.getElementById('ngayVP'))return;
+  autoFillActualScore=true;currentBaseScore=0;
+  document.getElementById('ngayVP').value=todayStr();
+  for(const id of ['khoi','nhomLoi','diemGoc','diemTru','ghiChu'])document.getElementById(id).value='';
+  for(const id of ['lop','hocSinh','maLoi'])resetOptions_(document.getElementById(id));
+  document.getElementById('soLan').value='1';
 }
 async function changeKhoi(){
-  const khoi = document.getElementById('khoi').value;
-  document.getElementById('lop').innerHTML = `<option value="">-- Chọn lớp --</option>`;
-  document.getElementById('hocSinh').innerHTML = `<option value="">-- Chọn học sinh --</option>`;
-  if(!khoi) return;
-  await safeTask(async()=>{
-    const lopList = await gs('getLopTheoKhoi', khoi);
-    document.getElementById('lop').innerHTML = `<option value="">-- Chọn lớp --</option>` + lopList.map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
-  });
+  const grades=document.getElementById('khoi'),grade=grades.value;
+  const classes=document.getElementById('lop');
+  resetOptions_(document.getElementById('hocSinh'));
+  if(!grade)return resetOptions_(classes);
+  const catalog=formStates_.get(grades).byGrade;
+  if(catalog?.has(grade)){
+    resetOptions_(classes);
+    for(const name of catalog.get(grade))classes.add(new Option(name,name));
+    classes.disabled=false;
+    return;
+  }
+  return loadOptions_(classes,()=>gs('getLopTheoKhoi',grade));
 }
 async function changeLop(){
-  const lop = document.getElementById('lop').value;
-  document.getElementById('hocSinh').innerHTML = `<option value="">-- Chọn học sinh --</option>`;
-  if(!lop) return;
-  await safeTask(async()=>{
-    const hsList = await gs('getHocSinhTheoLop', lop);
-    document.getElementById('hocSinh').innerHTML = `<option value="">-- Chọn học sinh --</option>` + hsList.map(x=>`<option value="${escapeHtml(x.ID_HS)}">${escapeHtml(x.HO_TEN)}</option>`).join('');
-  });
+  const name=document.getElementById('lop').value,students=document.getElementById('hocSinh');
+  if(!name)return resetOptions_(students);
+  return loadOptions_(students,()=>gs('getHocSinhTheoLop',name),row=>new Option(row.HO_TEN,row.ID_HS));
 }
 async function changeNhomLoi(){
-  const nhom = document.getElementById('nhomLoi').value;
-  document.getElementById('maLoi').innerHTML = `<option value="">-- Chọn lỗi --</option>`;
-  document.getElementById('diemGoc').value = '';
-  document.getElementById('diemTru').value = '';
-  currentBaseScore = 0;
-  if(!nhom) return;
-  await safeTask(async()=>{
-    const list = await gs('getLoiTheoNhom', nhom);
-    document.getElementById('maLoi').innerHTML = `<option value="">-- Chọn lỗi --</option>` + list.map(x=>`<option value="${escapeHtml(x.maLoi)}" data-diem="${fmtNum(x.diemTru ?? x.diem ?? 0)}">${escapeHtml(x.tenLoi)}</option>`).join('');
+  const group=document.getElementById('nhomLoi').value,rules=document.getElementById('maLoi');
+  currentBaseScore=0;
+  document.getElementById('diemGoc').value='';
+  document.getElementById('diemTru').value='';
+  if(!group)return resetOptions_(rules);
+  return loadOptions_(rules,()=>gs('getLoiTheoNhom',group),row=>{
+    const option=new Option(row.tenLoi,row.maLoi);
+    option.dataset.diem=String(row.diemTru ?? row.diem ?? 0);
+    return option;
   });
 }
-async function changeLoi(){
-  const ma = document.getElementById('maLoi').value;
-  if(!ma){ currentBaseScore=0; document.getElementById('diemGoc').value=''; document.getElementById('diemTru').value=''; return; }
-  await safeTask(async()=>{
-    const data = await gs('getThongTinLoi', ma);
-    currentBaseScore = Number(data.diemTru ?? data.diem ?? 0);
-    document.getElementById('diemGoc').value = fmtNum(currentBaseScore);
-    autoFillActualScore = true;
-    recalcActualScore();
-  });
+function changeLoi(){
+  const rule=document.getElementById('maLoi').selectedOptions[0];
+  currentBaseScore=Number(rule?.dataset.diem || 0);
+  document.getElementById('diemGoc').value=rule?.value?fmtNum(currentBaseScore):'';
+  document.getElementById('diemTru').value='';
+  autoFillActualScore=true;
+  if(rule?.value)recalcActualScore();
 }
 function recalcActualScore(){
   const soLan = Math.max(1, Number(document.getElementById('soLan').value || 1));
@@ -342,6 +418,10 @@ let violationSaving_=false;
 async function saveFormViPham(){
   if(violationSaving_)return showToast('Đang lưu vi phạm, vui lòng chờ.','info');
   if(!['ADMIN','SCORER'].includes(window.currentUserRole))return showToast('Bạn không có quyền nhập vi phạm.','error');
+  for(const id of Object.keys(optionPrompts_)){
+    const select=document.getElementById(id);
+    if(!select || select.disabled || !select.value)return showToast('Vui lòng chọn '+optionPrompts_[id]+' trước khi lưu.','error');
+  }
   violationSaving_=true;
   const saveButton=document.querySelector('[data-event-click=h21]');
   if(saveButton){saveButton.disabled=true;saveButton.textContent='Đang lưu…';}
